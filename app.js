@@ -342,6 +342,12 @@ function overlay(){
     map.addLayer({id:"rex-lbl",type:"symbol",source:"rex",layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":12,"text-offset":[0,1.3],"text-anchor":"top","text-allow-overlap":true},paint:{"text-color":["case",["==",["get","k"],"in"],"#137a46","#b01f18"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.addSource("near",{type:"geojson",data:fc([])});
     map.addSource("mplc",{type:"geojson",data:fc([])});
+    map.addSource("hw",{type:"geojson",data:fc([])});
+    map.addLayer({id:"hw-dot",type:"circle",source:"hw",paint:{"circle-radius":13,"circle-color":"#fff","circle-stroke-color":["get","col"],"circle-stroke-width":2.5}});
+    map.addLayer({id:"hw-ic",type:"symbol",source:"hw",layout:{"text-field":["get","e"],"text-size":15,"text-allow-overlap":true,"text-ignore-placement":true}});
+    map.addLayer({id:"hw-lbl",type:"symbol",source:"hw",minzoom:13,layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":11,"text-offset":[0,1.5],"text-anchor":"top","text-allow-overlap":true},paint:{"text-color":["get","col"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
+    map.on("click","hw-dot",e=>{const f=e.features[0];if(f)openPlace({name:f.properties.t,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});});
+    map.on("mouseenter","hw-dot",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","hw-dot",()=>map.getCanvas().style.cursor="");
     map.addLayer({id:"mplc",type:"circle",source:"mplc",paint:{"circle-radius":["interpolate",["linear"],["zoom"],13,5,17,9],"circle-color":["get","col"],"circle-stroke-color":"#fff","circle-stroke-width":2}});
     map.addLayer({id:"mplc-lbl",type:"symbol",source:"mplc",minzoom:14.5,layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top","text-optional":true,"text-allow-overlap":false},paint:{"text-color":["get","col"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.on("click","mplc",e=>{const f=e.features[0];if(f)openPlace({name:f.properties.n,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});});
@@ -419,7 +425,7 @@ $("quick").onclick=e=>{const b=e.target.closest(".qc");if(!b)return;const k=b.da
 function render(keepView){
   const tok=++renderTok;
   $("stext").textContent=TO?TO.name:"¿A dónde vas?";$("stext").classList.toggle("ph",!TO);$("clr").style.display=TO?"grid":"none";
-  drawQuick();drawExplore();
+  drawQuick();drawExplore();if(mapReady)drawHW();
   marker("from",FROM&&!FROM.live?[FROM.lat,FROM.lon]:null,"fromdot");
   marker("to",TO?[TO.lat,TO.lon]:null,"pin");
   if(mapReady){setData("route",fc([]));setData("walk",fc([]));setData("rex",fc([]));setData("bst",fc([]));if(VIEW!=="idle"||TO){nearMk(null);setData("bnear",fc([]));}if(VIEW!=="places")setData("mplc",fc([]));setData("busnet",fc([]));netOp(1);metroVis(SHOWNET||MODE==="metro"||VIEW==="station"||VIEW==="line");}
@@ -722,6 +728,7 @@ function paintFarma(){const el=$("farmaRow");if(!el||VIEW!=="idle"||!FROM)return
   el.querySelector("[data-farmago]").onclick=e=>{e.stopPropagation();go();};el.querySelector("[data-farma]").onclick=go;}
 let PCAT=null;
 function openPlaces(k){const c=PCATS.find(x=>x.k===k);if(!c)return;PCAT=c;PCAT._z=0;VIEW="places";track("explorar "+k);render();}
+function drawHW(){if(!mapReady)return;const f=[],h=saved("home"),w=saved("work");if(h)f.push(ptF([h.lat,h.lon],{e:"🏠",t:"Casa",col:"#1971c2"}));if(w)f.push(ptF([w.lat,w.lon],{e:"💼",t:"Trabajo",col:"#6741d9"}));setData("hw",fc(f));}
 function drawExplore(){const el=$("explore");if(!el)return;if(TO||VIEW==="trip"||VIEW==="walk"||VIEW==="tripend"){el.style.display="none";return;}el.style.display="";
   el.innerHTML=PCATS.map(c=>`<button class="ec${VIEW==="places"&&PCAT&&PCAT.k===c.k?" on":""}" data-ec="${c.k}" style="--c:${c.col}">${c.ic} ${c.t}</button>`).join("");}
 function placesDraw(list,col){setData("mplc",fc(list.map(p=>ptF(p.ll,{n:p.name,col,t:p.name.length>20?p.name.slice(0,19)+"…":p.name}))));}
