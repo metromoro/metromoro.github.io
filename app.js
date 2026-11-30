@@ -384,6 +384,12 @@ addEventListener("resize",()=>setSheet(sheetState));
 // ================= ESTADO =================
 let FROM=null,TO=null,ME=null,VIEW="idle",TRIP=null,pickOnMap=null,renderTok=0,cardStation=null;
 const recents=()=>store.get("recents",[]);
+const favs=()=>store.get("favs",[]);
+const sameLL=(a,b)=>Math.abs(a.lat-b.lat)<1e-4&&Math.abs(a.lon-b.lon)<1e-4;
+function isFav(p){return favs().some(f=>sameLL(f,p));}
+function toggleFav(p){let f=favs();if(isFav(p)){f=f.filter(x=>!sameLL(x,p));store.set("favs",f);toast("Quitado de favoritos");}else{f.unshift({name:p.name,lat:p.lat,lon:p.lon});store.set("favs",f.slice(0,60));toast("⭐ Guardado en favoritos");}}
+let VOICE=store.get("voice",false);
+function speak(t){if(!VOICE||!t||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(String(t).replace(/[🚶🚌🚇🏁⇄⚠️·]/g," "));u.lang="es-VE";u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
 function addRecent(p){if(!p||p.live||/^Punto en el mapa|^Mi ubicación/.test(p.name))return;const r=recents().filter(x=>x.name!==p.name);r.unshift({name:p.name,lat:p.lat,lon:p.lon});store.set("recents",r.slice(0,8));}
 const saved=k=>store.get(k,null);
 function setPoint(which,p){if(which==="to")SHOWNET=false;
@@ -465,6 +471,7 @@ function renderIdle(tok){
   h+=`<div class="sec">Tus lugares</div>`;
   h+=`<div class="row" data-go="home"><span class="em">🏠</span><div class="tx"><div class="t1">Casa</div><div class="t2">${hm?esc(hm.name):"Toca para guardarla"}</div></div>${hm?`<button class="link" data-edit="home">Cambiar</button>`:""}</div>`;
   h+=`<div class="row" data-go="work"><span class="em">💼</span><div class="tx"><div class="t1">Trabajo</div><div class="t2">${wk?esc(wk.name):"Toca para guardarlo"}</div></div>${wk?`<button class="link" data-edit="work">Cambiar</button>`:""}</div>`;
+  const fv=favs();if(fv.length){h+=`<div class="sec">⭐ Favoritos</div>`;fv.slice(0,8).forEach((f,i)=>h+=`<div class="row" data-fav="${i}"><span class="em">⭐</span><div class="tx"><div class="t1">${esc(f.name)}</div></div><button class="link" data-favdel="${i}">Quitar</button></div>`);}
   const rc=recents();if(rc.length){h+=`<div class="sec">Recientes</div>`;rc.slice(0,5).forEach((r,i)=>h+=`<div class="row" data-go="r${i}"><span class="em">🕘</span><div class="tx"><div class="t1">${esc(r.name)}</div></div></div>`);}
   showAd(FROM?[nearest([FROM.lat,FROM.lon]).n]:[]);
   h+=`<button class="cafeLink" id="cafeIdle">☕ ¿Te sirvió Metro Moro? Invítame un café</button>`;
@@ -472,6 +479,8 @@ function renderIdle(tok){
   $("sc").innerHTML=h;setSheet(sheetState==="full"?"half":sheetState);
   const g=$("bGps");if(g)g.onclick=()=>useGPS(true);
   const cf=$("cafeIdle");if(cf)cf.onclick=openCafe;
+  $("sc").querySelectorAll("[data-fav]").forEach(r=>r.onclick=e=>{if(e.target.closest("[data-favdel]"))return;const f=favs()[+r.dataset.fav];if(f)openPlace({name:f.name,lat:f.lat,lon:f.lon});});
+  $("sc").querySelectorAll("[data-favdel]").forEach(b=>b.onclick=e=>{e.stopPropagation();const f=favs();f.splice(+b.dataset.favdel,1);store.set("favs",f);render(true);});
   $("sc").querySelectorAll("[data-nbus]").forEach(r=>r.onclick=()=>openBus(+r.dataset.nbus));
   $("sc").querySelectorAll("[data-busi]").forEach(r=>r.onclick=()=>openBus(+r.dataset.busi));
 }
@@ -750,11 +759,11 @@ function renderPlace(){
   let h=`<div class="vtop"><button class="link" data-back="1">← Inicio</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div><h2>${esc(p.name)}</h2>${p.sub?`<p class="hint" style="margin-top:-6px">${esc(p.sub)}</p>`:""}`;
   const me=ME?[ME.lat,ME.lon]:FROM?[FROM.lat,FROM.lon]:null,coord=`${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
   h+=`<div class="pcoord"><span>📍 ${coord}</span>${me?`<span>· ${mtx(hav(me,a)*1300)} de ti</span>`:""}<button class="link" id="pCopy">Copiar</button></div>`;
-  h+=`<div class="btns"><button class="btn pri" id="pTo">🧭 Cómo llegar</button><button class="btn" id="pFrom">Salir desde aquí</button><button class="btn" id="pShare">Compartir</button></div>`;
+  h+=`<div class="btns"><button class="btn pri" id="pTo">🧭 Cómo llegar</button><button class="btn" id="pFav">${isFav(p)?"⭐ Guardado":"☆ Guardar"}</button><button class="btn" id="pShare">Compartir</button></div>`;
   h+=`<div class="row"><span class="em">Ⓜ️</span><div class="tx"><div class="t2">Estación más cercana</div><div class="t1">${esc(nb.n)} ${chips(nb.n)}</div><div class="t2">~${fmt(nb.w)} a pie hasta ${exName(nb.ex)}</div></div></div>`;
   $("sc").innerHTML=h;
   $("pTo").onclick=()=>{marker("place",null);setPoint("to",{name:p.name,lat:p.lat,lon:p.lon});};
-  $("pFrom").onclick=()=>{marker("place",null);setPoint("from",{name:p.name,lat:p.lat,lon:p.lon});};
+  $("pFav").onclick=()=>{toggleFav(p);renderPlace();};
   $("pCopy").onclick=()=>{try{navigator.clipboard.writeText(coord).then(()=>toast("Coordenadas copiadas"));}catch(e){toast(coord);}};
   $("pShare").onclick=()=>{const u=`${location.origin}/?to=${p.lat},${p.lon}&tn=${encodeURIComponent(p.name)}`;if(navigator.share)navigator.share({title:p.name,text:`${p.name} · ${coord}`,url:u}).catch(()=>{});else{try{navigator.clipboard.writeText(u);toast("Enlace copiado");}catch(e){}}};
   if(mapReady)map.easeTo({center:LL(a),zoom:Math.max(map.getZoom(),15),padding:padding(),duration:450});
@@ -808,15 +817,15 @@ function startTrip(r){
   const seq=[];r.legs.forEach((g,li)=>{if(g.type==="ride")g.path.forEach((s,i)=>{if(i===0&&seq.length&&seq[seq.length-1].st===s){seq[seq.length-1].xfer=true;return;}seq.push({st:s,leg:li,line:g.line});});});
   const legs=r.legs.map(g=>{const shape=legShape(g);return{g,shape,km:plen(shape)};});
   track("iniciar viaje");TRIP={r,seq,legs,li:0,frac:0,i:0,follow:true,lastDraw:0,t0:Date.now(),legT0:Date.now(),off:0,to:TO.name,km:legs.reduce((s,l)=>s+l.km,0),warned:{}};VIEW="trip";setSheet("half");useGPS(false);
-  const g0=r.legs[0],g1=r.legs[1];if(ME&&g0&&g0.type==="walk"&&g1&&g1.type==="ride"&&(hav([ME.lat,ME.lon],g0.ex.ll)<0.08||hav([ME.lat,ME.lon],ST[g1.from]||g0.ex.ll)<0.12)){TRIP.li=1;TRIP.legT0=Date.now();const s=seqStart(1);if(s>=0)TRIP.i=s;render();toast(`Ya estás en ${g1.from} 🚇 Toma el tren dirección ${g1.dir}`,4500);}
-  else{render();toast(`¡Vamos! ${tripStep(r.legs[0]).t}`,3500);}
+  const g0=r.legs[0],g1=r.legs[1];if(ME&&g0&&g0.type==="walk"&&g1&&g1.type==="ride"&&(hav([ME.lat,ME.lon],g0.ex.ll)<0.08||hav([ME.lat,ME.lon],ST[g1.from]||g0.ex.ll)<0.12)){TRIP.li=1;TRIP.legT0=Date.now();const s=seqStart(1);if(s>=0)TRIP.i=s;render();toast(`Ya estás en ${g1.from} 🚇 Toma el tren dirección ${g1.dir}`,4500);speak(`Ya estás en ${g1.from}. Toma el tren dirección ${g1.dir}`);}
+  else{render();toast(`¡Vamos! ${tripStep(r.legs[0]).t}`,3500);speak(`Vamos. ${tripStep(r.legs[0]).t}. ${tripStep(r.legs[0]).s}`);}
   clearInterval(tripTimer);tripTimer=setInterval(tripTick,4000);if(navigator.vibrate)navigator.vibrate(40);
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(TRIP)TRIP.lock=l;}).catch(()=>{});}catch(e){}
 }
 let DONE=null;
 function finishTrip(){const T=TRIP;if(!T)return;clearInterval(tripTimer);marker("train",null);if(T.lock)try{T.lock.release();}catch(e){}
   DONE={to:T.to,real:(Date.now()-T.t0)/60000,est:T.r.total,km:T.km,mode:MODE,legs:T.r.legs.map(g=>g.type==="ride"?LINES[g.line].name:g.type==="bus"?busTitle(g.b):"").filter(Boolean),stars:0,tags:[]};
-  TRIP=null;VIEW="tripend";track("viaje terminado");if(navigator.vibrate)navigator.vibrate([80,60,80]);setSheet("full");render();}
+  speak("Llegaste a tu destino.");TRIP=null;VIEW="tripend";track("viaje terminado");if(navigator.vibrate)navigator.vibrate([80,60,80]);setSheet("full");render();}
 const FB_TAGS=["Todo bien 👌","La salida no era","El bus no pasó","Falla en el Metro","Tardó más de lo que decía","Me perdí en un paso"];
 function renderTripEnd(){const D=DONE;if(!D){VIEW=TO?"route":"idle";return render();}
   const kmTxt=x=>x<1?Math.round(x*100)*10+" m":x.toFixed(1).replace(".",",")+" km";
@@ -855,7 +864,7 @@ function tripStep(g){const kmTxt=x=>x<1?Math.round(x*1000/10)*10+" m":x.toFixed(
   if(g.type==="bus")return{ic:"🚌",c:BUS_COLOR,t:`Toma el ${busTitle(g.b)} en ${g.from}`,s:`Bájate en ${g.to} · ${g.stops} paradas`};
   if(g.type==="walk"&&g.last)return{ic:"🏁",c:"#1aa260",t:g.kind==="bus"?`Bájate y camina a ${TO.name}`:`Sal por ${exPlain(g.ex)}`,s:g.kind==="bus"?"Ya casi llegas":`Camina a ${TO.name}`};
   return{ic:"•",c:"#888",t:"",s:""};}
-function nextLeg(){const T=TRIP;if(T.li<T.legs.length-1){T.li++;T.frac=0;T.legT0=Date.now();const g=T.legs[T.li].g;if(g.type==="ride"){const s=seqStart(T.li);if(s>=0)T.i=s;}if(navigator.vibrate)navigator.vibrate([60,40,60]);}render();}
+function nextLeg(){const T=TRIP;if(T.li<T.legs.length-1){T.li++;T.frac=0;T.legT0=Date.now();const g=T.legs[T.li].g;if(g.type==="ride"){const s=seqStart(T.li);if(s>=0)T.i=s;}if(navigator.vibrate)navigator.vibrate([60,40,60]);const ns=tripStep(T.legs[T.li].g);speak(`${ns.t}. ${ns.s}`);}render();}
 function renderTrip(){
   const T=TRIP,r=T.r,L=T.legs[T.li],g=L.g,st=tripStep(g),rem=tripRemain(),arr=new Date(Date.now()+rem.m*60000);
   const kmTxt=x=>x<1?Math.round(x*100)*10+" m":x.toFixed(1).replace(".",",")+" km";
@@ -871,7 +880,7 @@ function renderTrip(){
     btn=T.i<s1?`<button class="btn" id="tNext">Ya pasé ${esc(T.seq[T.i+1].st)}</button>`:`<button class="btn pri" id="tLeg">Ya me bajé</button>`;
     if(mapReady){marker("train",ST[T.seq[T.i].st],"trainDot");if(markers.train)markers.train.getElement().style.setProperty("--lc",LINES[g.line].color);}
   }else{marker("train",null);btn=T.li===T.legs.length-1?`<button class="btn pri" id="tEnd2">🏁 Llegué</button>`:`<button class="btn pri" id="tLeg">${g.type==="bus"?"Me bajé del bus":"Siguiente paso"}</button>`;}
-  h+=`<div class="btns">${btn}<button class="btn" id="tCenter" style="flex:.6;${T.follow?"display:none":""}">📍 Centrar</button><button class="btn" id="tEnd" style="flex:.5">Salir</button></div>`;
+  h+=`<div class="btns">${btn}<button class="btn" id="tVoice" style="flex:.45" aria-label="Voz">${VOICE?"🔊":"🔇"}</button><button class="btn" id="tCenter" style="flex:.6;${T.follow?"display:none":""}">📍 Centrar</button><button class="btn" id="tEnd" style="flex:.5">Salir</button></div>`;
   h+=`<div class="sec">Tu ruta</div><ul class="steps">${T.legs.map((l,k)=>{const s=tripStep(l.g);return`<li style="${k<T.li?"opacity:.45":""}"><span class="ic" style="background:${s.c};color:#fff">${esc(s.ic)}</span><div>${k===T.li?"<b>":""}${esc(s.t)}${k===T.li?"</b>":""}<span class="t">${esc(s.s)} · ${fmt(l.g.min||1)}</span></div></li>`;}).join("")}</ul>`;
   h+=`<p class="note">${g.type==="ride"?"Avanzo solo: con GPS cuando hay señal y, bajo tierra, con el tiempo que tarda el tren entre estaciones. Si voy adelantado o atrasado, toca la estación donde estás.":"Te sigo con el GPS y avanzo solo: al llegar a la estación detecto que ya estás en el Metro."}</p>`;
   $("sc").innerHTML=h;
@@ -880,7 +889,7 @@ function renderTrip(){
   if(g.type==="ride")$("sc").querySelectorAll(".stops [data-k]").forEach(li=>li.onclick=()=>fixAt(+li.dataset.k));
   const lb=$("tLeg");if(lb)lb.onclick=nextLeg;const e2=$("tEnd2");if(e2)e2.onclick=finishTrip;
   const re=$("tRe");if(re)re.onclick=()=>{track("recalcular");marker("train",null);if(TRIP&&TRIP.lock)try{TRIP.lock.release();}catch(e){}TRIP=null;FROM={...ME,name:"Mi ubicación",live:true};VIEW="route";render();toast("Ruta nueva desde donde estás. Toca «Iniciar viaje».",3500);};
-  $("tCenter").onclick=()=>{TRIP.follow=true;render();};$("tEnd").onclick=endTrip;
+  $("tCenter").onclick=()=>{TRIP.follow=true;render();};$("tEnd").onclick=endTrip;{const vb=$("tVoice");if(vb)vb.onclick=()=>{VOICE=!VOICE;store.set("voice",VOICE);if(VOICE)speak("Voz activada. Te iré diciendo cada paso.");else if(window.speechSynthesis)speechSynthesis.cancel();render();};}
   if(mapReady){netOp(.28);metroVis(T.legs.some(l=>l.g.type==="ride"));
     setData("route",fc(T.legs.filter(l=>l.g.type==="ride"||l.g.type==="bus").map(l=>lineF(l.shape,{c:l.g.type==="bus"?BUS_COLOR:LINES[l.g.line].color}))));
     setData("walk",fc(T.legs.filter(l=>l.g.type==="walk"&&l.shape.length>1).map(l=>(l===L&&g.type==="walk"&&ME&&(ME.acc||999)<160)?lineF(trimFrom(l.shape,[ME.lat,ME.lon])):lineF(l.shape))));
@@ -894,8 +903,8 @@ const TRAIN_WAIT=3;
 function rideRange(T){const s0=seqStart(T.li);let s1=s0;while(s1+1<T.seq.length&&T.seq[s1+1].leg===T.li)s1++;return[s0,s1];}
 function rideEta(T){const g=T.legs[T.li].g,[s0,s1]=rideRange(T),n=Math.max(1,s1-s0),per=(g.min||n*2)/n;return{s0,s1,per,el:(Date.now()-T.legT0)/60000};}
 function setStation(T,k,why){const [s0,s1]=rideRange(T);k=Math.max(s0,Math.min(s1,k));if(k<=T.i)return false;T.i=k;T.frac=s1>s0?(k-s0)/(s1-s0):0;
-  if(k===s1-1&&!T.warned[T.li+"p"]){T.warned[T.li+"p"]=1;toast(`Próxima estación: ${T.seq[s1].st}. Prepárate para bajarte`,4500);if(navigator.vibrate)navigator.vibrate([120,80,120]);}
-  else if(k===s1&&!T.warned[T.li+"b"]){T.warned[T.li+"b"]=1;toast(`🚇 Bájate aquí: ${T.seq[s1].st}`,5000);if(navigator.vibrate)navigator.vibrate([200,100,200,100,200]);}
+  if(k===s1-1&&!T.warned[T.li+"p"]){T.warned[T.li+"p"]=1;toast(`Próxima estación: ${T.seq[s1].st}. Prepárate para bajarte`,4500);speak(`Próxima estación: ${T.seq[s1].st}. Prepárate para bajarte`);if(navigator.vibrate)navigator.vibrate([120,80,120]);}
+  else if(k===s1&&!T.warned[T.li+"b"]){T.warned[T.li+"b"]=1;toast(`🚇 Bájate aquí: ${T.seq[s1].st}`,5000);speak(`Bájate aquí: ${T.seq[s1].st}`);if(navigator.vibrate)navigator.vibrate([200,100,200,100,200]);}
   else if(navigator.vibrate)navigator.vibrate(30);return true;}
 function tripTick(){const T=TRIP;if(!T||VIEW!=="trip"){if(!TRIP)clearInterval(tripTimer);return;}
   const L=T.legs[T.li],g=L.g,now=Date.now(),gpsFresh=ME&&now-lastFix<20000&&(ME.acc||999)<150;let ch=false;
