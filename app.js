@@ -266,7 +266,7 @@ function addPOIs(){if(map.getLayer("poi-x"))return;const st=map.getStyle(),has=s
   const bf=map.getLayer("net-case")?"net-case":undefined;
   map.addLayer({id:"poi-x",type:"circle",source:"omtp","source-layer":"poi",minzoom:15.5,filter:["has","name"],paint:{"circle-radius":["interpolate",["linear"],["zoom"],15.5,2.5,18,5],"circle-color":col,"circle-opacity":.8,"circle-stroke-color":dk?"#000":"#fff","circle-stroke-width":1,"circle-stroke-opacity":.8}},bf);
   map.addLayer({id:"poi-xl",type:"symbol",source:"omtp","source-layer":"poi",minzoom:16.5,filter:["has","name"],layout:{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":10.5,"text-offset":[0,.8],"text-anchor":"top","text-max-width":8,"text-optional":true,"symbol-sort-key":["get","rank"]},paint:{"text-color":col,"text-opacity":.85,"text-halo-color":dk?"#000":"#fff","text-halo-width":1.3}},bf);}
-function setData(id,data){const s=map&&map.getSource(id);if(s)s.setData(data);}
+function setData(id,data){const s=map&&map.getSource(id);if(s&&s.setData)s.setData(data);}
 function initMap(){
   if(!window.maplibregl){$("sc").innerHTML=`<p class="hint">No se pudo cargar el mapa. Revisa tu conexión y vuelve a abrir la app.</p>`;return;}
   map=new maplibregl.Map({container:"map",style:styleURL(mapStyle),center:[-66.89,10.49],zoom:11.6,maxZoom:19,dragRotate:true,pitchWithRotate:false,touchPitch:false,attributionControl:{compact:true}});
@@ -341,11 +341,11 @@ function overlay(){
     map.addLayer({id:"st-lbl",type:"symbol",source:"st",layout:{"text-field":["get","n"],"text-font":["Noto Sans Bold"],"text-size":["interpolate",["linear"],["zoom"],11,11,15,14],"text-offset":[0.9,0],"text-anchor":"left","text-optional":true,"symbol-sort-key":["-",1,["get","x"]]},paint:{"text-color":LBLDARK()?"#fff":"#16171b","text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.addLayer({id:"rex-lbl",type:"symbol",source:"rex",layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":12,"text-offset":[0,1.3],"text-anchor":"top","text-allow-overlap":true},paint:{"text-color":["case",["==",["get","k"],"in"],"#137a46","#b01f18"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.addSource("near",{type:"geojson",data:fc([])});
-    map.addSource("places",{type:"geojson",data:fc([])});
-    map.addLayer({id:"places",type:"circle",source:"places",paint:{"circle-radius":["interpolate",["linear"],["zoom"],13,5,17,9],"circle-color":["get","col"],"circle-stroke-color":"#fff","circle-stroke-width":2}});
-    map.addLayer({id:"places-lbl",type:"symbol",source:"places",minzoom:14.5,layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top","text-optional":true,"text-allow-overlap":false},paint:{"text-color":["get","col"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
-    map.on("click","places",e=>{const f=e.features[0];if(f)openPlace({name:f.properties.n,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});});
-    map.on("mouseenter","places",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","places",()=>map.getCanvas().style.cursor="");
+    map.addSource("mplc",{type:"geojson",data:fc([])});
+    map.addLayer({id:"mplc",type:"circle",source:"mplc",paint:{"circle-radius":["interpolate",["linear"],["zoom"],13,5,17,9],"circle-color":["get","col"],"circle-stroke-color":"#fff","circle-stroke-width":2}});
+    map.addLayer({id:"mplc-lbl",type:"symbol",source:"mplc",minzoom:14.5,layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top","text-optional":true,"text-allow-overlap":false},paint:{"text-color":["get","col"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
+    map.on("click","mplc",e=>{const f=e.features[0];if(f)openPlace({name:f.properties.n,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});});
+    map.on("mouseenter","mplc",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","mplc",()=>map.getCanvas().style.cursor="");
     // (marcadores cercanos: HTML, ver nearMk)
     if(!map.hasImage("beam")){const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d");const g=x.createLinearGradient(80,160,80,0);g.addColorStop(0,"rgba(26,115,232,.65)");g.addColorStop(1,"rgba(26,115,232,0)");x.fillStyle=g;x.beginPath();x.moveTo(80,160);x.lineTo(30,14);x.quadraticCurveTo(80,-4,130,14);x.closePath();x.fill();map.addImage("beam",x.getImageData(0,0,160,160),{pixelRatio:2});}
     map.addSource("me",{type:"geojson",data:fc([])});
@@ -416,7 +416,7 @@ function render(keepView){
   drawQuick();drawExplore();
   marker("from",FROM&&!FROM.live?[FROM.lat,FROM.lon]:null,"fromdot");
   marker("to",TO?[TO.lat,TO.lon]:null,"pin");
-  if(mapReady){setData("route",fc([]));setData("walk",fc([]));setData("rex",fc([]));setData("bst",fc([]));if(VIEW!=="idle"||TO){nearMk(null);setData("bnear",fc([]));}if(VIEW!=="places")setData("places",fc([]));setData("busnet",fc(VIEW==="idle"&&!TO&&MODE==="bus"?BUSES.map((b,i)=>lineF(b.line.length>1?b.line:b.stops.map(x=>x.ll),{i,c:busColor(b),t:busShort(b)})):[]));netOp(1);metroVis(SHOWNET||MODE==="metro"||VIEW==="station"||VIEW==="line");}
+  if(mapReady){setData("route",fc([]));setData("walk",fc([]));setData("rex",fc([]));setData("bst",fc([]));if(VIEW!=="idle"||TO){nearMk(null);setData("bnear",fc([]));}if(VIEW!=="places")setData("mplc",fc([]));setData("busnet",fc(VIEW==="idle"&&!TO&&MODE==="bus"?BUSES.map((b,i)=>lineF(b.line.length>1?b.line:b.stops.map(x=>x.ll),{i,c:busColor(b),t:busShort(b)})):[]));netOp(1);metroVis(SHOWNET||MODE==="metro"||VIEW==="station"||VIEW==="line");}
   if(VIEW!=="place")marker("place",null);
   if(VIEW==="trip")return renderTrip();
   if(VIEW==="tripend")return renderTripEnd();
@@ -715,7 +715,7 @@ let PCAT=null;
 function openPlaces(k){const c=PCATS.find(x=>x.k===k);if(!c)return;PCAT=c;PCAT._z=0;VIEW="places";track("explorar "+k);render();}
 function drawExplore(){const el=$("explore");if(!el)return;if(TO||VIEW==="trip"||VIEW==="walk"||VIEW==="tripend"){el.style.display="none";return;}el.style.display="";
   el.innerHTML=PCATS.map(c=>`<button class="ec${VIEW==="places"&&PCAT&&PCAT.k===c.k?" on":""}" data-ec="${c.k}" style="--c:${c.col}">${c.ic} ${c.t}</button>`).join("");}
-function placesDraw(list,col){setData("places",fc(list.map(p=>ptF(p.ll,{n:p.name,col,t:p.name.length>20?p.name.slice(0,19)+"…":p.name}))));}
+function placesDraw(list,col){setData("mplc",fc(list.map(p=>ptF(p.ll,{n:p.name,col,t:p.name.length>20?p.name.slice(0,19)+"…":p.name}))));}
 function fillPlaces(c){if(VIEW!=="places")return;const me=ME?[ME.lat,ME.lon]:FROM?[FROM.lat,FROM.lon]:(map?[map.getCenter().lat,map.getCenter().lng]:null);
   let list=queryPOIs().filter(p=>matchCat(c,p));list.forEach(p=>p.km=me?hav(me,p.ll):0);list.sort((a,b)=>a.km-b.km);list=list.slice(0,40);
   placesDraw(list,c.col);const el=$("plList");if(!el)return;
