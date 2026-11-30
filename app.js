@@ -730,7 +730,7 @@ function fillPlaces(c){if(VIEW!=="places")return;const me=ME?[ME.lat,ME.lon]:FRO
   placesDraw(list,c.col);const el=$("plList");if(!el)return;
   if(!list.length){el.innerHTML=`<p class="hint">No encontré ${c.t.toLowerCase()} en esta zona. Mueve el mapa a donde quieras buscar y toca «Buscar en esta zona».</p>`;return;}
   el.innerHTML=`<div class="sec" style="margin-top:2px">${list.length}${list.length>=40?"+":""} cerca</div>`+list.map((p,i)=>`<div class="row" data-pi="${i}" style="cursor:pointer"><span class="em" style="background:${c.col};color:#fff">${c.ic}</span><div class="tx"><div class="t1">${esc(p.name)}</div><div class="t2">${esc(subLabel(p))}${me?" · "+mtx(p.km*1300):""}</div></div><span class="t2">›</span></div>`).join("");
-  el.querySelectorAll("[data-pi]").forEach(r=>r.onclick=()=>{const p=list[+r.dataset.pi];openPlace({name:p.name,lat:p.ll[0],lon:p.ll[1]});});}
+  el.querySelectorAll("[data-pi]").forEach(r=>r.onclick=()=>{const p=list[+r.dataset.pi];openPlace({name:p.name,lat:p.ll[0],lon:p.ll[1]});});return list.length;}
 function renderPlaces(){const c=PCAT;if(!c){VIEW="idle";return render();}
   const me=ME?[ME.lat,ME.lon]:FROM?[FROM.lat,FROM.lon]:null;
   let h=`<div class="vtop"><button class="link" data-back="1">← Inicio</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div><h2>${c.ic} ${c.t} cerca de ti</h2>`;
@@ -738,9 +738,11 @@ function renderPlaces(){const c=PCAT;if(!c){VIEW="idle";return render();}
   h+=`<div id="plList"><p class="hint">Buscando ${c.t.toLowerCase()} cerca…</p></div>`;
   h+=`<p class="note">Lugares © colaboradores de OpenStreetMap. Pueden faltar sitios o estar desactualizados.</p>`;
   $("sc").innerHTML=h;setSheet("peek");
-  const hb=$("plHere");if(hb)hb.onclick=()=>fillPlaces(c);
-  if(mapReady){metroVis(false);if(me&&!c._z){c._z=1;map.easeTo({center:LL(me),zoom:Math.max(map.getZoom(),15.7),padding:padding(),duration:500});}}
-  setTimeout(()=>fillPlaces(c),mapReady?500:60);}
+  const hb=$("plHere");if(hb)hb.onclick=()=>{if(mapReady&&map.getZoom()<15.4)map.easeTo({zoom:15.8,padding:padding(),duration:400});setTimeout(()=>fillPlaces(c),500);};
+  const ctr=me||(mapReady?[map.getCenter().lat,map.getCenter().lng]:null);
+  if(mapReady){metroVis(false);if(ctr&&!c._z){c._z=1;map.easeTo({center:LL(ctr),zoom:Math.max(map.getZoom(),15.9),padding:padding(),duration:500});}else if(map.getZoom()<15.4){map.easeTo({zoom:15.8,padding:padding(),duration:450});}}
+  let tries=0;const tryfill=()=>{if(VIEW!=="places"||PCAT!==c)return;const n=fillPlaces(c);tries++;if((!n||n===0)&&tries<7)setTimeout(tryfill,700);};
+  setTimeout(tryfill,mapReady?450:80);}
 function goHome(toLine){PCAT=null;if(WALKTO&&WALKTO.lock)try{WALKTO.lock.release();}catch(e){}WALKTO=null;marker("place",null);PLACE=null;if(toLine&&curLine){VIEW="line";render();return;}curLine=null;cardStation=null;VIEW=TO?"route":"idle";render(true);if(!TO){if(ME&&mapReady)map.easeTo({center:LL([ME.lat,ME.lon]),zoom:14.5,duration:500});else fitAll();}setSheet(TO?"half":"peek");}
 $("lgBtn").onclick=()=>{const lg=$("legend");if(!lg.innerHTML)lg.innerHTML=`<div class="lgt">Líneas del Metro</div>`+legendRows()+(BUSES.length?`<div class="lgt" style="margin-top:10px">Bus</div><div class="row" data-buses="1"><span class="lg" style="background:${BUS_COLOR};color:#fff">🚌</span><div class="tx"><div class="t1">Rutas de bus</div><div class="t2">${BUSES.length} rutas · Metrobús y otras</div></div><span class="t2">›</span></div>`:"");lg.classList.toggle("on");};
 $("legend").addEventListener("click",e=>{const r=e.target.closest("[data-line]");if(r)openLine(r.dataset.line);if(e.target.closest("[data-buses]"))openBuses();});
