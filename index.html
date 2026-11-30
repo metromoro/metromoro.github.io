@@ -269,6 +269,13 @@ textarea.rin{min-height:110px;resize:vertical}
 .wsteps{list-style:none;margin:0;padding:0}.wsteps li{display:flex;gap:10px;padding:9px 6px;border-top:1px solid var(--line);font-size:14px;border-radius:10px}
 .wsteps li span{width:24px;text-align:center;flex:none}.wsteps li small{display:block;color:var(--mut);font-size:12px}
 .wsteps li.on{background:var(--soft);font-weight:700}
+
+/* explorar lugares (Moro Maps) */
+.explore{display:flex;gap:7px;overflow-x:auto;padding:4px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.explore::-webkit-scrollbar{display:none}
+.ec{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:4px}
+.ec.on{background:var(--c);border-color:var(--c);color:#fff}
+.prow{margin:2px 0 8px}
 </style>
 </head>
 <body>
@@ -281,6 +288,7 @@ textarea.rin{min-height:110px;resize:vertical}
     <button class="ibtn" id="mbtn" aria-label="Menú">☰</button>
   </div>
   <div class="quick" id="quick"></div>
+  <div class="explore" id="explore"></div>
 </div>
 <div id="modePop"></div>
 
@@ -314,12 +322,11 @@ textarea.rin{min-height:110px;resize:vertical}
 
 <div id="toast"></div>
 
-<script src="config.js?v=68"></script>
-<script src="data.js?v=68"></script>
-<script src="bus.js?v=68"></script>
+<script src="config.js?v=66"></script>
+<script src="data.js?v=66"></script>
+<script src="bus.js?v=66"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="app.js?v=68"></script>
-<script src="vivo.js?v=68"></script>
+<script src="app.js?v=66"></script>
 <script data-goatcounter="https://metromoro.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

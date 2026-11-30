@@ -270,7 +270,6 @@ function setData(id,data){const s=map&&map.getSource(id);if(s)s.setData(data);}
 function initMap(){
   if(!window.maplibregl){$("sc").innerHTML=`<p class="hint">No se pudo cargar el mapa. Revisa tu conexión y vuelve a abrir la app.</p>`;return;}
   map=new maplibregl.Map({container:"map",style:styleURL(mapStyle),center:[-66.89,10.49],zoom:11.6,maxZoom:19,dragRotate:true,pitchWithRotate:false,touchPitch:false,attributionControl:{compact:true}});
-  window.MM_MAP=map; // expone el mapa para módulos opcionales (vivo.js · buses en vivo)
   {let lc="";map.on("moveend",()=>{const c=curCity();if(c!==lc){lc=c;store.set("city",c);drawQuick();}});map.on("dragstart",()=>{if(TRIP&&TRIP.follow){TRIP.follow=false;const b=$("tCenter");if(b)b.style.display="";}});}
   map.on("styledata",()=>{if(!map.getSource("net")&&map.isStyleLoaded()){overlay();if(mapReady)render(true);}});
   map.on("dragstart",()=>{if(FOLLOW)setFollow(0);});
@@ -332,7 +331,7 @@ function overlay(){
     map.addLayer({id:"busnet-case",type:"line",source:"busnet",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#fff","line-width":W(3,8),"line-opacity":.8}});
     map.addLayer({id:"busnet",type:"line",source:"busnet",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":["coalesce",["get","c"],BUS_COLOR],"line-width":W(1.6,5),"line-opacity":.85}});
     map.addLayer({id:"busnet-lbl",type:"symbol",source:"busnet",minzoom:12.5,filter:["has","t"],layout:{"symbol-placement":"line","symbol-spacing":260,"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":12},paint:{"text-color":["get","c"],"text-halo-color":"#fff","text-halo-width":2.5}});
-    map.on("click","busnet",e=>{const f=e.features[0];if(f&&VIEW==="buses"){e.preventDefault();openBus(f.properties.i);}});
+    map.on("click","busnet",e=>{const f=e.features[0];if(f&&VIEW==="idle"){e.preventDefault();openBus(f.properties.i);}});
     map.on("mouseenter","busnet",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","busnet",()=>map.getCanvas().style.cursor="");
     map.addSource("bst",{type:"geojson",data:fc([])});
     map.addLayer({id:"bst",type:"circle",source:"bst",paint:{"circle-radius":["interpolate",["linear"],["zoom"],11,3,16,6],"circle-color":"#fff","circle-stroke-color":"#E87722","circle-stroke-width":2.5}});
@@ -342,6 +341,11 @@ function overlay(){
     map.addLayer({id:"st-lbl",type:"symbol",source:"st",layout:{"text-field":["get","n"],"text-font":["Noto Sans Bold"],"text-size":["interpolate",["linear"],["zoom"],11,11,15,14],"text-offset":[0.9,0],"text-anchor":"left","text-optional":true,"symbol-sort-key":["-",1,["get","x"]]},paint:{"text-color":LBLDARK()?"#fff":"#16171b","text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.addLayer({id:"rex-lbl",type:"symbol",source:"rex",layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":12,"text-offset":[0,1.3],"text-anchor":"top","text-allow-overlap":true},paint:{"text-color":["case",["==",["get","k"],"in"],"#137a46","#b01f18"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
     map.addSource("near",{type:"geojson",data:fc([])});
+    map.addSource("places",{type:"geojson",data:fc([])});
+    map.addLayer({id:"places",type:"circle",source:"places",paint:{"circle-radius":["interpolate",["linear"],["zoom"],13,5,17,9],"circle-color":["get","col"],"circle-stroke-color":"#fff","circle-stroke-width":2}});
+    map.addLayer({id:"places-lbl",type:"symbol",source:"places",minzoom:14.5,layout:{"text-field":["get","t"],"text-font":["Noto Sans Bold"],"text-size":11,"text-offset":[0,1.1],"text-anchor":"top","text-optional":true,"text-allow-overlap":false},paint:{"text-color":["get","col"],"text-halo-color":LBLDARK()?"#000":"#fff","text-halo-width":2}});
+    map.on("click","places",e=>{const f=e.features[0];if(f)openPlace({name:f.properties.n,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]});});
+    map.on("mouseenter","places",()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave","places",()=>map.getCanvas().style.cursor="");
     // (marcadores cercanos: HTML, ver nearMk)
     if(!map.hasImage("beam")){const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d");const g=x.createLinearGradient(80,160,80,0);g.addColorStop(0,"rgba(26,115,232,.65)");g.addColorStop(1,"rgba(26,115,232,0)");x.fillStyle=g;x.beginPath();x.moveTo(80,160);x.lineTo(30,14);x.quadraticCurveTo(80,-4,130,14);x.closePath();x.fill();map.addImage("beam",x.getImageData(0,0,160,160),{pixelRatio:2});}
     map.addSource("me",{type:"geojson",data:fc([])});
@@ -351,6 +355,7 @@ function overlay(){
     map.addLayer({id:"me-dot",type:"circle",source:"me",paint:{"circle-radius":8,"circle-color":["case",["get","weak"],"#8ab4f8","#1a73e8"],"circle-stroke-color":"#fff","circle-stroke-width":3}});
     metroVis(SHOWNET||MODE==="metro");
     map.setFilter("st-lbl",map.getZoom()>=13.3?null:["==",["get","x"],1]);
+    map.on("idle",()=>{if(VIEW==="places"&&PCAT)fillPlaces(PCAT);else if(VIEW==="idle"&&FROM)paintFarma();});
 }
 function setMapStyle(k){if(!STYLES[k]||!map)return;mapStyle=k;DARK=k==="oscuro";applyTheme();store.set("mapStyle",k);map.setStyle(styleURL(k),{diff:false});}
 const DESK=()=>matchMedia("(min-width:900px)").matches;
@@ -389,6 +394,7 @@ function setPoint(which,p){if(which==="to")SHOWNET=false;
 }
 function clearDest(){TO=null;TRIP=null;VIEW="idle";if(FROM&&!FROM.live)FROM=ME?{...ME,name:"Mi ubicación",live:true}:null;render();if(ME&&mapReady)map.easeTo({center:LL([ME.lat,ME.lon]),zoom:14.5,duration:500});}
 
+const _exp=$("explore");if(_exp)_exp.onclick=e=>{const b=e.target.closest(".ec");if(b)openPlaces(b.dataset.ec);};
 function drawQuick(){
   if(TO||VIEW==="trip"){$("quick").innerHTML="";return;}
   const q=[];const h=saved("home"),w=saved("work");
@@ -407,10 +413,10 @@ $("quick").onclick=e=>{const b=e.target.closest(".qc");if(!b)return;const k=b.da
 function render(keepView){
   const tok=++renderTok;
   $("stext").textContent=TO?TO.name:"¿A dónde vas?";$("stext").classList.toggle("ph",!TO);$("clr").style.display=TO?"grid":"none";
-  drawQuick();
+  drawQuick();drawExplore();
   marker("from",FROM&&!FROM.live?[FROM.lat,FROM.lon]:null,"fromdot");
   marker("to",TO?[TO.lat,TO.lon]:null,"pin");
-  if(mapReady){setData("route",fc([]));setData("walk",fc([]));setData("rex",fc([]));setData("bst",fc([]));if(VIEW!=="idle"||TO){nearMk(null);setData("bnear",fc([]));}setData("busnet",fc([]));netOp(1);metroVis(SHOWNET||MODE==="metro"||VIEW==="station"||VIEW==="line");}
+  if(mapReady){setData("route",fc([]));setData("walk",fc([]));setData("rex",fc([]));setData("bst",fc([]));if(VIEW!=="idle"||TO){nearMk(null);setData("bnear",fc([]));}if(VIEW!=="places")setData("places",fc([]));setData("busnet",fc(VIEW==="idle"&&!TO&&MODE==="bus"?BUSES.map((b,i)=>lineF(b.line.length>1?b.line:b.stops.map(x=>x.ll),{i,c:busColor(b),t:busShort(b)})):[]));netOp(1);metroVis(SHOWNET||MODE==="metro"||VIEW==="station"||VIEW==="line");}
   if(VIEW!=="place")marker("place",null);
   if(VIEW==="trip")return renderTrip();
   if(VIEW==="tripend")return renderTripEnd();
@@ -421,6 +427,7 @@ function render(keepView){
   if(VIEW==="place")return renderPlace();
   if(VIEW==="walk")return renderWalk();
   if(VIEW==="lines")return renderLines();
+  if(VIEW==="places")return renderPlaces();
   if(!TO)return renderIdle(tok);
   if(!FROM){VIEW="route";$("sc").innerHTML=`<h2>${esc(TO.name)}</h2><p class="hint">¿Desde dónde sales? Activa la ubicación del teléfono o elige el punto de partida.</p><div class="btns"><button class="btn pri" id="bFrom">Elegir punto de partida</button><button class="btn" id="bGps">Usar mi ubicación</button></div>`;
     $("bFrom").onclick=()=>openPicker("from");$("bGps").onclick=()=>useGPS(true);setSheet("half");if(mapReady&&!keepView)map.easeTo({center:LL([TO.lat,TO.lon]),zoom:15});return;}
@@ -437,8 +444,8 @@ function renderIdle(tok){
     let MT=mT(nb);
     const nrt=MODE==="metro"?[]:BUSES.map(b=>{let d=Infinity,st=null;for(const x of b.stops){const k=hav(a,x.ll);if(k<d){d=k;st=x;}}return{b,d,st};}).filter(o=>o.d<0.7).sort((x,y)=>x.d-y.d).slice(0,6);
     const nbH=!nrt.length?"":(`<div class="sec">🚌 Buses cerca de ti</div>`+nrt.map(o=>`<div class="row" data-nbus="${BUSES.indexOf(o.b)}" style="cursor:pointer"><span class="lg" style="background:${busColor(o.b)};color:#fff;font-size:11px">${esc(busShort(o.b).slice(0,6))}</span><div class="tx"><div class="t1">${esc(busTitle(o.b))}</div><div class="t2">${esc(busSub(o.b))}</div><div class="t2">Parada ${esc(o.st.name)} · ${mtx(o.d*1300)}</div></div><span class="t2">›</span></div>`).join(""));
-    const paint=()=>{if(mapReady&&tok===renderTok&&VIEW==="idle")setData("bnear",fc([]));const g=$("nearGrid");if(g)g.innerHTML=card(MT)+(bT?card(bT):"");if(g)g.querySelectorAll("[data-walk]").forEach(c=>c.onclick=()=>openWalk(c.dataset.walk==="m"?MT:bT));if(mapReady&&tok===renderTok&&VIEW==="idle"){nearMk([MT,bT].filter(Boolean));if(!nearFitted&&ME&&!TO){nearFitted=true;const pts=[a,MT.ll].concat(bT?[bT.ll]:[]);setTimeout(()=>{const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend(LL(p)));const pd=padding();map.fitBounds(b,{padding:{top:pd.top+60,bottom:pd.bottom+60,left:pd.left+70,right:pd.right+70},maxZoom:16,duration:600});},400);}}};
-    h+=`<div class="sec">Cerca de ti</div><div class="near2" id="nearGrid"></div>`;
+    const paint=()=>{if(mapReady&&tok===renderTok&&VIEW==="idle")setData("bnear",fc(nrt.map(o=>lineF(o.b.line.length>1?o.b.line:o.b.stops.map(x=>x.ll),{c:busColor(o.b),t:busShort(o.b)}))));const g=$("nearGrid");if(g)g.innerHTML=card(MT)+(bT?card(bT):"");if(g)g.querySelectorAll("[data-walk]").forEach(c=>c.onclick=()=>openWalk(c.dataset.walk==="m"?MT:bT));if(mapReady&&tok===renderTok&&VIEW==="idle"){nearMk([MT,bT].filter(Boolean));if(!nearFitted&&ME&&!TO){nearFitted=true;const pts=[a,MT.ll].concat(bT?[bT.ll]:[]);setTimeout(()=>{const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend(LL(p)));const pd=padding();map.fitBounds(b,{padding:{top:pd.top+60,bottom:pd.bottom+60,left:pd.left+70,right:pd.right+70},maxZoom:16,duration:600});},400);}}};
+    h+=`<div class="sec">Cerca de ti</div><div class="near2" id="nearGrid"></div><div id="farmaRow"></div>`;setTimeout(paintFarma,300);
     setTimeout(paint,0);
     walkTable(a,true).then(o=>{if(!o||tok!==renderTok||VIEW!=="idle")return;let best=null;for(const n in o)if(!best||o[n].w<best.w)best={n,...o[n]};
       if(best){MT=mT(best);paint();}
@@ -607,40 +614,25 @@ let curLine=null;
 const lineStations=L=>{const out=[];for(const p of LINES[L].paths)for(const s of p.s)if(!out.includes(s))out.push(s);return out;};
 function legendRows(){return Object.keys(LINES).map(L=>`<div class="row" data-line="${L}"><span class="lg" style="background:${LINES[L].color};color:${LINES[L].dark?"#3a2b00":"#fff"}">${LINES[L].short==="LT"?"LT":LINES[L].short}</span><div class="tx"><div class="t1">${LINES[L].name}</div><div class="t2">${ENDS[L]} · ${lineStations(L).length} estaciones</div></div><span class="t2">›</span></div>`).join("");}
 let curBus=null,busQ="";
-const busSortKey=b=>{const s=String(busShort(b)).trim(),m=s.match(/\d+/);return m?[0,parseInt(m[0],10),s.toLowerCase()]:[1,0,busTitle(b).toLowerCase()];};
-const busRowsHTML=q=>{const n=norm(q);return BUSES.map((b,i)=>({b,i})).sort((x,y)=>{const a=busSortKey(x.b),c=busSortKey(y.b);return a[0]-c[0]||a[1]-c[1]||(a[2]<c[2]?-1:a[2]>c[2]?1:0);}).filter(({b})=>!n||norm(b.ref+" "+b.name+" "+busTitle(b)+" "+busSub(b)+" "+b.stops.map(s=>s.name).join(" ")).includes(n)).map(({b,i})=>`<div class="row" data-bus="${i}"><span class="lg" style="background:${busColor(b)};color:#fff;min-width:30px;width:auto;padding:0 6px;font-size:12px">${esc(busShort(b))}</span><div class="tx"><div class="t1">${esc(busTitle(b))}</div><div class="t2">${esc(busSub(b))} · ${b.stops.length} paradas</div></div><span class="t2">›</span></div>`).join("")||`<p class="hint">No encontré rutas con «${esc(q)}».</p>`;};
+const busRowsHTML=q=>{const n=norm(q);return BUSES.map((b,i)=>({b,i})).filter(({b})=>!n||norm(b.ref+" "+b.name+" "+busTitle(b)+" "+busSub(b)+" "+b.stops.map(s=>s.name).join(" ")).includes(n)).map(({b,i})=>`<div class="row" data-bus="${i}"><span class="lg" style="background:${busColor(b)};color:#fff;min-width:30px;width:auto;padding:0 6px;font-size:12px">${esc(busShort(b))}</span><div class="tx"><div class="t1">${esc(busTitle(b))}</div><div class="t2">${esc(busSub(b))} · ${b.stops.length} paradas</div></div><span class="t2">›</span></div>`).join("")||`<p class="hint">No encontré rutas con «${esc(q)}».</p>`;};
 function openBuses(){VIEW="buses";$("legend").classList.remove("on");setSheet("peek");render();}
-function openBus(i){curBus=+i;VIEW="bus";$("legend").classList.remove("on");setSheet("half");render();}
+function openBus(i){curBus=+i;VIEW="bus";$("legend").classList.remove("on");setSheet("peek");render();}
 function renderBuses(){
   let h=`<div class="vtop"><button class="link" data-back="1">← Inicio</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div><h2>🚌 Rutas de bus</h2><p class="hint" style="margin-top:-4px">${BUSES.length} rutas de Caracas: Metrobús y otras. Toca una para verla en el mapa.</p>`;
   h+=`<input class="rin" id="busQ" placeholder="Busca por número, zona o parada (ej. 203, El Hatillo)" value="${esc(busQ)}">`;
   h+=`<div id="busList">${busRowsHTML(busQ)}</div><p class="note">Rutas de OpenStreetMap. El Metrobús suele tener pocas unidades y horarios irregulares.</p>`;
   $("sc").innerHTML=h;const q=$("busQ");q.oninput=()=>{busQ=q.value;$("busList").innerHTML=busRowsHTML(busQ);};
   $("busList").onclick=e=>{const r=e.target.closest("[data-bus]");if(r)openBus(r.dataset.bus);};
-  if(mapReady){metroVis(false);setData("busnet",fc(BUSES.map((b,i)=>lineF(b.line.length>1?b.line:b.stops.map(s=>s.ll),{i,c:busColor(b),t:busShort(b)}))));fitAll("ccs");}
+  if(mapReady){metroVis(false);setData("route",fc(BUSES.map(b=>lineF(b.line.length>1?b.line:b.stops.map(s=>s.ll),{c:busColor(b),t:busShort(b)}))));fitAll("ccs");}
 }
 function renderBus(){const b=BUSES[curBus];if(!b){VIEW="buses";return renderBuses();}
-  const stops=b.stops, shp=b.line.length>1?b.line:stops.map(s=>s.ll);
-  let dist=0;for(let k=0;k<shp.length-1;k++)dist+=hav(shp[k],shp[k+1]);
-  const approx=Math.max(1,Math.round(dist/BUS_SPEED*60*1.25));
-  // conexión con el Metro: parada con una estación a <= 300 m
-  const connByK={},connStations=new Set();
-  stops.forEach((s,k)=>{let best=null,bd=0.3;for(const n in ST){const d=hav(s.ll,ST[n]);if(d<=bd){bd=d;best=n;}}if(best){connByK[k]=best;connStations.add(best);}});
-  // parada más cercana a ti
-  const a=ME?[ME.lat,ME.lon]:(FROM?[FROM.lat,FROM.lon]:null);
-  let near=null;if(a){let bd=Infinity;stops.forEach((s,k)=>{const d=hav(a,s.ll);if(d<bd){bd=d;near={k,s,d};}});}
   let h=`<div class="vtop"><button class="link" id="bBack">← Rutas de bus</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div>`;
-  h+=`<h2><span class="lg" style="background:${busColor(b)};color:#fff;display:inline-grid;min-width:30px;height:30px;padding:0 6px;font-size:13px;vertical-align:-6px">${esc(busShort(b))}</span> ${esc(busTitle(b))}</h2>`;
-  h+=`<p class="hint" style="margin-top:-4px"><b>${esc(busSub(b))}</b><br>${esc(busOp(b))} · servicio irregular</p>`;
-  h+=`<div class="wstats"><div><b>${stops.length}</b><small>paradas</small></div><div><b>${dist.toFixed(1)}</b><small>km</small></div><div><b>~${approx}</b><small>min</small></div></div>`;
-  if(near)h+=`<button class="from" id="busNear" style="cursor:pointer"><span class="d"></span><div class="tx" style="flex:1;min-width:0"><div class="t1">Tu parada más cercana: ${esc(near.s.name)}</div><div class="t2">a ${fmt(walkMin(a,near.s.ll))} caminando · ${mtx(near.d*1300)}</div></div><span class="t2">🚶 Ir ›</span></button>`;
-  if(connStations.size)h+=`<div class="sec">🚇 Conecta con el Metro</div><p class="hint" style="margin:-2px 0 6px">${[...connStations].map(n=>`${esc(n)} ${chips(n)}`).join(" &nbsp;·&nbsp; ")}</p>`;
-  h+=`<div class="sec">Paradas</div><ul class="stops" style="margin-top:4px">`+stops.map((s,k)=>`<li data-bs="${k}" style="--lc:${busColor(b)};cursor:pointer;color:var(--ink)${near&&k===near.k?";font-weight:800":""}">${esc(s.name)}${connByK[k]?" "+chips(connByK[k]):""}${near&&k===near.k?' <span class="t2" style="font-weight:600">· tú</span>':""}</li>`).join("")+`</ul>`;
-  h+=`<p class="note">Toca una parada para ponerla como destino.</p>`;
+  h+=`<h2><span class="lg" style="background:${busColor(b)};color:#fff;display:inline-grid;min-width:30px;height:30px;padding:0 6px;font-size:13px;vertical-align:-6px">${esc(busShort(b))}</span> ${esc(busTitle(b))}</h2><p class="hint" style="margin-top:-4px"><b>${esc(busSub(b))}</b><br>${esc(busOp(b))} · ${b.stops.length} paradas · servicio irregular</p>`;
+  h+=`<ul class="stops" style="margin-top:6px">`+b.stops.map((s,k)=>`<li data-bs="${k}" style="--lc:${busColor(b)};cursor:pointer;color:var(--ink)">${esc(s.name)}</li>`).join("")+`</ul>`;
+h+=`<p class="note">Toca una parada para ir allá.</p>`;
   $("sc").innerHTML=h;$("bBack").onclick=()=>{VIEW="buses";setSheet("peek");render();};
   $("sc").querySelectorAll("[data-bs]").forEach(li=>li.onclick=()=>{const s=b.stops[+li.dataset.bs];setPoint("to",{lat:s.ll[0],lon:s.ll[1],name:"Parada "+s.name});});
-  const bn=$("busNear");if(bn&&near)bn.onclick=()=>openWalk({kind:"bus",name:near.s.name,ll:near.s.ll,m:near.d*1300,min:walkMin(a,near.s.ll),routes:[b]});
-  if(mapReady){metroVis(false);setData("route",fc([lineF(shp,{c:busColor(b),t:busShort(b)})]));setData("bst",fc(stops.map(s=>ptF(s.ll,{n:s.name}))));fit(shp);}
+  if(mapReady){metroVis(false);const shp=b.line.length>1?b.line:b.stops.map(s=>s.ll);setData("route",fc([lineF(shp,{c:busColor(b),t:busShort(b)})]));setData("bst",fc(b.stops.map(s=>ptF(s.ll,{n:s.name}))));fit(shp);}
 }
 function openLine(L){curLine=L;VIEW="line";$("legend").classList.remove("on");render();setSheet("half");}
 function renderLine(){
@@ -691,7 +683,56 @@ function openLines(){VIEW="lines";$("menu").classList.remove("on");setSheet("pee
 function renderLines(){let h=`<div class="vtop"><button class="link" data-back="1">← Inicio</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div><h2>🚇 Líneas del Metro</h2><p class="hint" style="margin-top:-4px">Toca una línea para ver sus estaciones y salidas.</p>`+legendRows();
   h+=`<div class="sec">Bus</div><div class="row" data-buses="1" style="cursor:pointer"><span class="lg" style="background:${BUS_COLOR};color:#fff">🚌</span><div class="tx"><div class="t1">Rutas de bus</div><div class="t2">${BUSES.length} rutas · Metrobús y otras</div></div><span class="t2">›</span></div>`;
   $("sc").innerHTML=h;if(mapReady){metroVis(true);fitAll();}}
-function goHome(toLine){if(WALKTO&&WALKTO.lock)try{WALKTO.lock.release();}catch(e){}WALKTO=null;marker("place",null);PLACE=null;if(toLine&&curLine){VIEW="line";render();return;}curLine=null;cardStation=null;VIEW=TO?"route":"idle";render(true);if(!TO){if(ME&&mapReady)map.easeTo({center:LL([ME.lat,ME.lon]),zoom:14.5,duration:500});else fitAll();}setSheet(TO?"half":"peek");}
+const PCATS=[
+ {k:"comida",t:"Comida",ic:"🍽️",col:"#e8590c",sc:["restaurant","fast_food","food_court","pizza","burger","barbecue"]},
+ {k:"cafe",t:"Café",ic:"☕",col:"#8d6e63",sc:["cafe","coffee_shop","ice_cream"]},
+ {k:"bar",t:"Bares",ic:"🍺",col:"#d6336c",sc:["bar","pub","biergarten","wine_bar"]},
+ {k:"disco",t:"Discotecas",ic:"🎶",col:"#7048e8",sc:["nightclub"]},
+ {k:"farmacia",t:"Farmacias",ic:"💊",col:"#2f9e44",sc:["pharmacy","chemist"],nm:/farmatodo|farmacia|farmahorro|locatel|saas/i},
+ {k:"mercado",t:"Mercados",ic:"🛒",col:"#1971c2",sc:["supermarket","convenience","grocery","greengrocer","deli"]},
+ {k:"banco",t:"Cajeros",ic:"🏧",col:"#495057",sc:["bank","atm"]},
+ {k:"gasolina",t:"Gasolina",ic:"⛽",col:"#e8590c",sc:["fuel"]},
+ {k:"hotel",t:"Hoteles",ic:"🏨",col:"#0ca678",sc:["hotel","hostel","motel","guest_house"],cl:["lodging"]},
+ {k:"salud",t:"Salud",ic:"🏥",col:"#e03131",sc:["hospital","clinic","doctors","dentist"]},
+];
+const SUBES={restaurant:"Restaurante",fast_food:"Comida rápida",food_court:"Feria de comida",cafe:"Café",coffee_shop:"Café",ice_cream:"Heladería",bar:"Bar",pub:"Pub",biergarten:"Cervecería",wine_bar:"Bar de vinos",nightclub:"Discoteca",pharmacy:"Farmacia",chemist:"Farmacia",supermarket:"Supermercado",convenience:"Abasto",grocery:"Víveres",greengrocer:"Frutería",deli:"Charcutería",bank:"Banco",atm:"Cajero",fuel:"Gasolinera",hotel:"Hotel",hostel:"Hostal",motel:"Motel",guest_house:"Posada",hospital:"Hospital",clinic:"Clínica",doctors:"Consultorio",dentist:"Odontólogo",bakery:"Panadería"};
+const subLabel=p=>SUBES[p.subclass]||SUBES[p.class]||(p.subclass?p.subclass.replace(/_/g," "):"Lugar");
+function queryPOIs(){if(!map||!map.getSource("omtp"))return [];let fs;try{fs=map.querySourceFeatures("omtp",{sourceLayer:"poi"});}catch(e){return [];}
+  const seen={},out=[];for(const f of fs){if(!f.geometry||f.geometry.type!=="Point")continue;const pr=f.properties||{},nm=pr["name:es"]||pr.name;if(!nm)continue;
+    const c=f.geometry.coordinates,key=nm+"@"+c[0].toFixed(4)+","+c[1].toFixed(4);if(seen[key])continue;seen[key]=1;
+    out.push({name:nm,ll:[c[1],c[0]],class:(pr.class||"").toLowerCase(),subclass:(pr.subclass||"").toLowerCase()});}
+  return out;}
+function matchCat(c,p){if(c.sc&&c.sc.includes(p.subclass))return true;if(c.cl&&c.cl.includes(p.class))return true;if(c.nm&&c.nm.test(p.name))return true;return false;}
+function nearestNamed(re,me){let best=null,bd=Infinity;for(const p of queryPOIs()){if(!re.test(p.name))continue;const d=hav(me,p.ll);if(d<bd){bd=d;best={...p,km:d};}}return best;}
+function paintFarma(){const el=$("farmaRow");if(!el||VIEW!=="idle"||!FROM)return;const me=[FROM.lat,FROM.lon];
+  let f=nearestNamed(/farmatodo/i,me),lbl="Farmatodo más cercano";
+  if(!f){f=nearestNamed(/farmahorro|locatel|farmacia|farma|saas|drugstore/i,me);lbl="Farmacia más cercana";}
+  if(!f){el.innerHTML="";return;}
+  el.innerHTML=`<div class="row" data-farma="1" style="cursor:pointer"><span class="em" style="background:#2f9e44;color:#fff">💊</span><div class="tx"><div class="t1">${esc(f.name)}</div><div class="t2">${lbl} · ${mtx(f.km*1300)}</div></div><button class="btn sm" data-farmago="1">Cómo llegar</button></div>`;
+  const go=()=>openPlace({name:f.name,lat:f.ll[0],lon:f.ll[1]});
+  el.querySelector("[data-farmago]").onclick=e=>{e.stopPropagation();go();};el.querySelector("[data-farma]").onclick=go;}
+let PCAT=null;
+function openPlaces(k){const c=PCATS.find(x=>x.k===k);if(!c)return;PCAT=c;PCAT._z=0;VIEW="places";track("explorar "+k);render();}
+function drawExplore(){const el=$("explore");if(!el)return;if(TO||VIEW==="trip"||VIEW==="walk"||VIEW==="tripend"){el.style.display="none";return;}el.style.display="";
+  el.innerHTML=PCATS.map(c=>`<button class="ec${VIEW==="places"&&PCAT&&PCAT.k===c.k?" on":""}" data-ec="${c.k}" style="--c:${c.col}">${c.ic} ${c.t}</button>`).join("");}
+function placesDraw(list,col){setData("places",fc(list.map(p=>ptF(p.ll,{n:p.name,col,t:p.name.length>20?p.name.slice(0,19)+"…":p.name}))));}
+function fillPlaces(c){if(VIEW!=="places")return;const me=ME?[ME.lat,ME.lon]:FROM?[FROM.lat,FROM.lon]:(map?[map.getCenter().lat,map.getCenter().lng]:null);
+  let list=queryPOIs().filter(p=>matchCat(c,p));list.forEach(p=>p.km=me?hav(me,p.ll):0);list.sort((a,b)=>a.km-b.km);list=list.slice(0,40);
+  placesDraw(list,c.col);const el=$("plList");if(!el)return;
+  if(!list.length){el.innerHTML=`<p class="hint">No encontré ${c.t.toLowerCase()} en esta zona. Mueve el mapa a donde quieras buscar y toca «Buscar en esta zona».</p>`;return;}
+  el.innerHTML=`<div class="sec" style="margin-top:2px">${list.length}${list.length>=40?"+":""} cerca</div>`+list.map((p,i)=>`<div class="row" data-pi="${i}" style="cursor:pointer"><span class="em" style="background:${c.col};color:#fff">${c.ic}</span><div class="tx"><div class="t1">${esc(p.name)}</div><div class="t2">${esc(subLabel(p))}${me?" · "+mtx(p.km*1300):""}</div></div><span class="t2">›</span></div>`).join("");
+  el.querySelectorAll("[data-pi]").forEach(r=>r.onclick=()=>{const p=list[+r.dataset.pi];openPlace({name:p.name,lat:p.ll[0],lon:p.ll[1]});});}
+function renderPlaces(){const c=PCAT;if(!c){VIEW="idle";return render();}
+  const me=ME?[ME.lat,ME.lon]:FROM?[FROM.lat,FROM.lon]:null;
+  let h=`<div class="vtop"><button class="link" data-back="1">← Inicio</button><button class="vx" data-back="1" aria-label="Cerrar">✕</button></div><h2>${c.ic} ${c.t} cerca de ti</h2>`;
+  h+=`<div class="btns"><button class="btn" id="plHere">🔄 Buscar en esta zona</button></div>`;
+  h+=`<div id="plList"><p class="hint">Buscando ${c.t.toLowerCase()} cerca…</p></div>`;
+  h+=`<p class="note">Lugares © colaboradores de OpenStreetMap. Pueden faltar sitios o estar desactualizados.</p>`;
+  $("sc").innerHTML=h;setSheet("peek");
+  const hb=$("plHere");if(hb)hb.onclick=()=>fillPlaces(c);
+  if(mapReady){metroVis(false);if(me&&!c._z){c._z=1;map.easeTo({center:LL(me),zoom:Math.max(map.getZoom(),15.7),padding:padding(),duration:500});}}
+  setTimeout(()=>fillPlaces(c),mapReady?500:60);}
+function goHome(toLine){PCAT=null;if(WALKTO&&WALKTO.lock)try{WALKTO.lock.release();}catch(e){}WALKTO=null;marker("place",null);PLACE=null;if(toLine&&curLine){VIEW="line";render();return;}curLine=null;cardStation=null;VIEW=TO?"route":"idle";render(true);if(!TO){if(ME&&mapReady)map.easeTo({center:LL([ME.lat,ME.lon]),zoom:14.5,duration:500});else fitAll();}setSheet(TO?"half":"peek");}
 $("lgBtn").onclick=()=>{const lg=$("legend");if(!lg.innerHTML)lg.innerHTML=`<div class="lgt">Líneas del Metro</div>`+legendRows()+(BUSES.length?`<div class="lgt" style="margin-top:10px">Bus</div><div class="row" data-buses="1"><span class="lg" style="background:${BUS_COLOR};color:#fff">🚌</span><div class="tx"><div class="t1">Rutas de bus</div><div class="t2">${BUSES.length} rutas · Metrobús y otras</div></div><span class="t2">›</span></div>`:"");lg.classList.toggle("on");};
 $("legend").addEventListener("click",e=>{const r=e.target.closest("[data-line]");if(r)openLine(r.dataset.line);if(e.target.closest("[data-buses]"))openBuses();});
 $("modeBtn").textContent=MODES[MODE][0];$("modeBtn").onclick=e=>{e.stopPropagation();const p=$("modePop");p.classList.contains("on")?closeModePop():openModePop();};
